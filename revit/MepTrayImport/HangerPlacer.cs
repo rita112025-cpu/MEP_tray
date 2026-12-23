@@ -4,7 +4,6 @@ using System.Text.Json;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Electrical;
 using Autodesk.Revit.DB.ExtensibleStorage;
-using Autodesk.Revit.DB.Mechanical;
 using Autodesk.Revit.DB.Structure;
 using MepTray.Core;
 using Units = MepTray.Core.Units;
@@ -61,6 +60,20 @@ public sealed class HangerRunReport
     public List<InstanceParamValue> InstanceParams { get; } = new();
 
     public int Count(string status) => Items.Count(i => i.Status == status);
+
+    /// <summary>整批已回滾：先前標為 created／new 的吊架在模型中都不存在，改為 failed 並清掉已失效的 ElementId。</summary>
+    public void MarkRolledBack(string why)
+    {
+        Outcome = "失敗";
+        Notes.Add(why);
+        foreach (var it in Items.Where(i => i.Status is "created" or "new"))
+        {
+            it.Status = "failed";
+            it.ElementId = null;
+            it.TypeName = null;
+            it.Detail = "整批已回滾，此支未建立";
+        }
+    }
 
     public string Summary()
     {
@@ -165,8 +178,7 @@ public static class HangerPlacer
                     if (r.Owner is FamilyInstance fi)
                     {
                         kind = "fitting";
-                        var pt = (fi.MEPModel as MechanicalFitting)?.PartType;
-                        if (pt is PartType.Union or PartType.Transition)
+                        if (FittingGeometry.IsStraightJoin(FamilyPartTypeName(fi)))
                         {
                             foreach (var o in OtherTrays(fi, t.Id))
                                 if (selIds.Contains(o.Value) && linkSeen.Add(Pair(t.Id.Value, o.Value)))
@@ -515,6 +527,7 @@ public static class HangerPlacer
             {
                 if (sub.GetStatus() == TransactionStatus.Started) sub.RollBack();
                 typeCache.Clear();   // 回滾可能撤銷了本支剛建立的工具類型；之後重新查找
+                planes.Clear();      // 同理：本支剛建立的 SketchPlane 已隨回滾失效，同高程的下一支必須重建
                 it.Status = "failed";
                 it.Detail = $"{ex.GetType().Name}: {ex.Message}（僅此支回滾）";
             }

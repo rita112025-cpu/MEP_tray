@@ -29,6 +29,10 @@ public static class FittingGeometry
         _ => null,
     };
 
+    /// <summary>直通接頭（union／transition）：兩側橋架屬同一連續段。名稱取自族的 Part Type；MEPModel.PartType 對電纜架配件讀不到。</summary>
+    public static bool IsStraightJoin(string? partTypeEnumName) => partTypeEnumName is
+        "LadderCableTrayUnion" or "LadderCableTrayTransition" or "ChannelCableTrayUnion" or "ChannelCableTrayTransition" or "Union" or "Transition";
+
     static double Deg(double rad) => rad * 180.0 / Math.PI;
     static double NormDeg180(double d)
     {

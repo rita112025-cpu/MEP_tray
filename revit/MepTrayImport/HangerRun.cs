@@ -90,8 +90,7 @@ public class AddHangersCommand : IExternalCommand
         catch (Exception ex)
         {
             if (tg.GetStatus() == TransactionStatus.Started) tg.RollBack();
-            rep.Outcome = "失敗";
-            rep.Notes.Add($"整批回滾：{ex.GetType().Name}: {ex.Message}");
+            rep.MarkRolledBack($"整批回滾：{ex.GetType().Name}: {ex.Message}");
         }
         HangerRun.WriteReport(rep, cfgPath);
         TaskDialog.Show("MEP Tray 補吊架結果", rep.Summary());

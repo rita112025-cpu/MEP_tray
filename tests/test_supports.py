@@ -414,6 +414,27 @@ def _geom_case():
     return plan, placed
 
 
+def _asym_manual_case():
+    """左右加寬不對稱（插入點偏離中心線）；手動吊架放在第一支的預定插入點。"""
+    c = pcfg(widen_left_mm=200.0, widen_right_mm=0.0)
+    sp = S.layout([P("A", (0, 0, 0), (5000, 0, 0))], [], cfg())["supports"][0]
+    pl = S.placement(sp, c)
+    plan = [{"tray_key": "T1", "station_mm": sp["station_mm"], "point_mm": sp["point_mm"], "direction_deg": sp["direction_deg"],
+             "insertion_point_mm": pl["insertion_point_mm"], "rotation_deg": pl["rotation_deg"], "cross_member_length_mm": pl["cross_member_length_mm"]}]
+    manual = [{"id": "m1", "source": "other", "tray_key": None, "station_mm": None, "point_mm": list(pl["insertion_point_mm"]), "direction_deg": None}]
+    return plan, manual
+
+
+def test_manual_hanger_at_offset_insertion_point_is_pending():
+    plan, manual = _asym_manual_case()
+    assert abs(plan[0]["insertion_point_mm"][1] - plan[0]["point_mm"][1]) == pytest.approx(100.0)
+    assert S.classify(plan, manual, 5, 2)[0]["status"] == "pending"
+    on_axis = [dict(manual[0], point_mm=plan[0]["point_mm"])]                 # 原行為保留：在中心線點上也待確認
+    assert S.classify(plan, on_axis, 5, 2)[0]["status"] == "pending"
+    far = [dict(manual[0], point_mm=[plan[0]["point_mm"][0], 1000.0, 0.0])]
+    assert S.classify(plan, far, 5, 2)[0]["status"] == "new"
+
+
 def test_geometry_unchanged_rerun_exists():
     plan, placed = _geom_case()
     assert {c["status"] for c in S.classify(plan, placed, 5, 2)} == {"exists"}
@@ -876,6 +897,8 @@ def contract_cases() -> dict:
         gcase("tracking_no_traykey", lambda e: e.update(tray_key=None)),
         gcase("tracking_blank_traykey", lambda e: e.update(tray_key="  ")),
     ]
+    aplan, amanual = _asym_manual_case()
+    cc.append({"name": "manual_offset", "planned": aplan, "existing": amanual})
     for c in cc:
         c["tol_mm"], c["tol_deg"] = 5.0, 2.0
         c["expect"] = S.classify(c["planned"], c["existing"], 5.0, 2.0)

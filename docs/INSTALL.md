@@ -64,7 +64,8 @@ python -m mep_tray.webui
    ```
    腳本不修改 OS 安全政策、不做 Unblock-File；2027 為未實機驗證（可 `-RevitVersion 2027` 指定，風險自負）。
 3. 重啟 Revit，於 Add-Ins → External Commands 確認「MEP Tray Import」出現。使用與驗證範圍見 [VERIFICATION.md](VERIFICATION.md)。本專案交付的是「Revit Cable Tray 系統族建模匯入器」，**不是 .rfa**。
-4. 除錯：載入失敗先查 Code Integrity 事件——`Get-WinEvent -LogName 'Microsoft-Windows-CodeIntegrity/Operational' -MaxEvents 20 | ? Message -match 'MepTray'`；再查 `%APPDATA%\Autodesk\Revit\<產品>\Journals\` 最新 journal 搜 `MepTray`。
+4. （選填）設定環境變數後重啟 Revit，對話框會直接帶出預設位置：`MEPTRAY_RFA_FOLDER` = 「吊架族群盤點」的 .rfa 資料夾；`MEPTRAY_HANGER_RFA` = 「讀取目標吊架族」的 .rfa 完整路徑。未設定時由使用者手動選取。
+5. 除錯：載入失敗先查 Code Integrity 事件——`Get-WinEvent -LogName 'Microsoft-Windows-CodeIntegrity/Operational' -MaxEvents 20 | ? Message -match 'MepTray'`；再查 `%APPDATA%\Autodesk\Revit\<產品>\Journals\` 最新 journal 搜 `MepTray`。
 
 ## 6. 常見問題
 

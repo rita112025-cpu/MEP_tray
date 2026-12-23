@@ -118,7 +118,7 @@ public class ImportCommand : IExternalCommand
             if (tg.GetStatus() == TransactionStatus.Started) tg.RollBack();
             rep.Committed = false;
             rep.Abort = $"吊架階段例外，整批（含橋架）已回滾：{ex.GetType().Name}: {ex.Message}";
-            if (hrep != null) { hrep.Outcome = "失敗"; hrep.Notes.Add(rep.Abort); }
+            hrep?.MarkRolledBack(rep.Abort);
         }
         if (hrep != null) HangerRun.WriteReport(hrep, dlg.FileName);
         return Finish(dlg.FileName, model, rep, hrep, ref message);

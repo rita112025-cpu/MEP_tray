@@ -717,8 +717,9 @@ def classify(planned: list[dict], existing: list[dict], tol_mm: float, tol_deg: 
             out.append({"status": "pending", "match": [e["id"] for e in incomplete],
                         "reason": "本工具吊架的追蹤資料不完整，無法判定是否重複：缺少 " + "、".join(names)})
             continue
+        # 手動吊架：靠近中心線點或預定插入點（左右加寬不對稱時兩者不同）都算附近
         om = [e for e in existing if e.get("source") != "tool" and e.get("point_mm") is not None
-              and math.hypot(e["point_mm"][0] - p["point_mm"][0], e["point_mm"][1] - p["point_mm"][1]) <= tol_mm + 1e-9]
+              and any(math.hypot(e["point_mm"][0] - r[0], e["point_mm"][1] - r[1]) <= tol_mm + 1e-9 for r in (p["point_mm"], ref))]
         if om:
             out.append({"status": "pending", "match": [e["id"] for e in om], "reason": "附近有非本工具（手動）吊架"})
             continue
