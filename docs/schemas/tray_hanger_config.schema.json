@@ -21,6 +21,7 @@
     "short_run_policy": { "enum": ["midpoint", "skip"], "description": "段長小於起+終內縮時：置中 1 支並警告，或不放並列為失敗。" },
     "near_fitting": {
       "type": "object", "required": ["enabled"],
+      "description": "啟用時，連續段端點接到接頭、且最近的吊架超過 max_distance_mm 者，於該距離補 1 支。不含連續段內部的直線接頭（union）與變徑接頭：兩側共線且都在選取內時視為同一段，接頭兩側不另外補。",
       "properties": { "enabled": { "type": "boolean" }, "max_distance_mm": { "type": "number", "exclusiveMinimum": 0 } }
     },
     "fitting_support": {

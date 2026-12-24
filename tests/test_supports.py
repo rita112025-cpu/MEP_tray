@@ -164,6 +164,18 @@ def test_l_path_near_turn_only_when_configured():
     assert {s["direction_deg"] for s in on["supports"] if s["piece_id"] == "B"} == {90.0}
 
 
+def _straight_join_pieces():
+    return [P("A", (0, 0, 0), (3000, 0, 0), ek="fitting"), P("B", (3000, 0, 0), (6000, 0, 0), sk="fitting", ek="fitting")]
+
+
+def test_near_fitting_ignores_straight_join_inside_run():
+    c = cfg(max_spacing_mm=1500.0, start_offset_mm=300.0, end_offset_mm=300.0, near_fitting={"enabled": True, "max_distance_mm": 200.0})
+    joined = S.layout(_straight_join_pieces(), [{"a": "A", "b": "B", "kind": "union"}], c)["supports"]
+    assert [s["point_mm"][0] for s in joined if s["reason"] == "near_fitting"] == [5800]      # 只補段尾，直線接頭兩側不補
+    separate = S.layout(_straight_join_pieces(), [], c)["supports"]
+    assert [s["point_mm"][0] for s in separate if s["reason"] == "near_fitting"] == [2800, 3200, 5800]
+
+
 def test_sloped_vertical_zero_reported_with_location():
     r = S.layout([P("V", (0, 0, 0), (0, 0, 3000)), P("Q", (0, 0, 0), (3000, 0, 100)), P("Z", (1, 1, 1), (1, 1, 1))], [], cfg())
     assert r["supports"] == []
@@ -836,6 +848,8 @@ def contract_cases() -> dict:
     add("l_near", [P("A", (0, 0, 0), (3000, 0, 0), ek="fitting"), P("B", (3300, 300, 0), (3300, 3000, 0), sk="fitting")], [],
         pcfg(start_offset_mm=600.0, end_offset_mm=600.0, near_fitting={"enabled": True, "max_distance_mm": 200.0},
              rod_length={"mode": "fixed", "value_mm": 650.0, "param": {"name": "R", "scope": "instance"}}))
+    add("near_straight_join", _straight_join_pieces(), [{"a": "A", "b": "B", "kind": "union"}],
+        pcfg(max_spacing_mm=1500.0, near_fitting={"enabled": True, "max_distance_mm": 200.0}))
     add("bad_geom", [P("V", (0, 0, 0), (0, 0, 3000)), P("Q", (0, 0, 0), (3000, 0, 100)), P("Z", (1, 1, 1), (1, 1, 1)),
                      P("W", (0, 0, 0), (1000, 0, 0), w=0.0)], [], pcfg())
     add("not_collinear", [P("A", (0, 0, 0), (3000, 0, 0)), P("B", (3000, 0, 0), (3000, 3000, 0))],

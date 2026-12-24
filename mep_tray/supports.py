@@ -6,7 +6,7 @@ Web 預覽、router.place_hangers、export_revit 的 hanger_supports 與 Revit �
 - 共線且以 union 連接（或端點相接）的段合併為一條連續段計算間距；段與段之間的空隙（接頭本體）不放吊架。
 - 每條連續段：起點內縮 start_offset、終點內縮 end_offset，中間等分且每一間距 ≤ max_spacing（不會因尾數超過）。
 - 端距衝突（段長 < 起+終內縮）依 short_run_policy：midpoint＝置中 1 支並警告；skip＝不放並列為 failed。
-- 接頭附近加強支撐只有在 near_fitting.enabled=true 且給定 max_distance_mm 時才加。
+- 接頭附近加強支撐只有在 near_fitting.enabled=true 且給定 max_distance_mm 時才加；只看連續段兩端，段內的 union／變徑接頭兩側不加。
 - 彎頭／三通中點吊架（fitting_support，預設關閉）：兩側仍由上述直線段規則決定；啟用時另在彎頭中心線弧中點、三通主幹中心各加 1 支。
   接頭幾何由 Revit 端讀取後以 fittings 傳入；讀不出或資料無效 → 該接頭退回只放兩側，並以 fitting_mid_fallback 標出。
 - 去重只在「同一被支撐物件＋相容方向」時成立；只是點靠近不算重複（其他／手動吊架靠近 → 待確認）。
