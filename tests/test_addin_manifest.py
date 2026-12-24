@@ -66,10 +66,23 @@ def test_fitting_probe_is_read_only_by_construction():
 
 def test_inventory_default_folder_and_no_hardcoded_rules():
     code = INV.read_text(encoding="utf-8")
-    assert r"04_台灣專用元件族\13_固定工具" in code
+    assert 'GetEnvironmentVariable("MEPTRAY_RFA_FOLDER")' in code
+    assert 'GetEnvironmentVariable("MEPTRAY_HANGER_RFA")' in (SRC / "HangerCalibration.cs").read_text(encoding="utf-8")
+    for p in SRC.glob("*.cs"):
+        assert not re.search(r"[A-Za-z]:\\", _code_no_comments(p)), f"{p.name}：寫死的磁碟路徑"
     core = (ROOT / "revit" / "MepTray.Core" / "HangerInventory.cs").read_text(encoding="utf-8")
     for src in (code, core):
         assert not re.search(r"\b(1000|255)\b", src)                  # 不把支撐間距/接頭距離寫死
+
+
+def test_hanger_rollback_and_straight_join_guards():
+    placer = _code_no_comments(SRC / "HangerPlacer.cs")
+    catch = placer[placer.index("sub.RollBack()"):]
+    assert "typeCache.Clear();" in catch[:300] and "planes.Clear();" in catch[:300]      # 回滾後不得沿用已失效的快取
+    assert "IsStraightJoin(FamilyPartTypeName(fi))" in placer and "as MechanicalFitting" not in placer
+    for f in ("HangerRun.cs", "ConduitHangerRun.cs", "ImportCommand.cs"):
+        assert "MarkRolledBack(" in _code_no_comments(SRC / f), f
+
 
 def test_hanger_commands_registered_with_manual_transaction():
     import re as _re

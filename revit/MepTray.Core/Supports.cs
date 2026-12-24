@@ -783,8 +783,9 @@ public static class Supports
                 outp.Add(new Classification("pending", incomplete.Select(e => e.Id).ToList(), "本工具吊架的追蹤資料不完整，無法判定是否重複：缺少 " + string.Join("、", names)));
                 continue;
             }
-            var om = existing.Where(e => e.Source != "tool" && e.PointMm is double[] q &&
-                                         Math.Sqrt(Math.Pow(q[0] - p.PointMm[0], 2) + Math.Pow(q[1] - p.PointMm[1], 2)) <= tolMm + 1e-9).ToList();
+            // 手動吊架：靠近中心線點或預定插入點（左右加寬不對稱時兩者不同）都算附近
+            bool Within(double[] q, double[] r) => Math.Sqrt(Math.Pow(q[0] - r[0], 2) + Math.Pow(q[1] - r[1], 2)) <= tolMm + 1e-9;
+            var om = existing.Where(e => e.Source != "tool" && e.PointMm is double[] q && (Within(q, p.PointMm) || Within(q, refPt))).ToList();
             if (om.Count > 0) { outp.Add(new Classification("pending", om.Select(e => e.Id).ToList(), "附近有非本工具（手動）吊架")); continue; }
             outp.Add(new Classification("new", new List<string>(), ""));
         }

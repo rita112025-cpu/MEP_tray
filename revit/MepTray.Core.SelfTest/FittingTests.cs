@@ -31,6 +31,9 @@ public static class FittingTests
         Check(FittingGeometry.KindOf("LadderCableTrayElbow") == "elbow" && FittingGeometry.KindOf("LadderCableTrayTee") == "tee"
               && FittingGeometry.KindOf("LadderCableTrayUnion") is null && FittingGeometry.KindOf("ChannelCableTrayElbow") is null
               && FittingGeometry.KindOf("Elbow") is null && FittingGeometry.KindOf(null) is null, "接頭辨識：只認實機探查過的 Ladder 彎頭／三通，其餘不處理");
+        Check(FittingGeometry.IsStraightJoin("LadderCableTrayUnion") && FittingGeometry.IsStraightJoin("ChannelCableTrayTransition")
+              && !FittingGeometry.IsStraightJoin("LadderCableTrayElbow") && !FittingGeometry.IsStraightJoin("LadderCableTrayTee")
+              && !FittingGeometry.IsStraightJoin("LadderCableTrayCross") && !FittingGeometry.IsStraightJoin(null), "直通接頭辨識：union／transition 兩側視為同一連續段，彎頭／三通／四通／讀不到則否");
 
         // 彎頭 #811194：90°（connector 0 對外 +Y、connector 1 對外 −X）
         var e90 = FittingGeometry.Elbow("811194", new[] { C(3992.471, 9605.553, 0, 1), C(3462.471, 9075.553, -1, 0) }, Arcs(3542.471, 9525.553, 90));

@@ -164,6 +164,18 @@ def test_l_path_near_turn_only_when_configured():
     assert {s["direction_deg"] for s in on["supports"] if s["piece_id"] == "B"} == {90.0}
 
 
+def _straight_join_pieces():
+    return [P("A", (0, 0, 0), (3000, 0, 0), ek="fitting"), P("B", (3000, 0, 0), (6000, 0, 0), sk="fitting", ek="fitting")]
+
+
+def test_near_fitting_ignores_straight_join_inside_run():
+    c = cfg(max_spacing_mm=1500.0, start_offset_mm=300.0, end_offset_mm=300.0, near_fitting={"enabled": True, "max_distance_mm": 200.0})
+    joined = S.layout(_straight_join_pieces(), [{"a": "A", "b": "B", "kind": "union"}], c)["supports"]
+    assert [s["point_mm"][0] for s in joined if s["reason"] == "near_fitting"] == [5800]      # 只補段尾，直線接頭兩側不補
+    separate = S.layout(_straight_join_pieces(), [], c)["supports"]
+    assert [s["point_mm"][0] for s in separate if s["reason"] == "near_fitting"] == [2800, 3200, 5800]
+
+
 def test_sloped_vertical_zero_reported_with_location():
     r = S.layout([P("V", (0, 0, 0), (0, 0, 3000)), P("Q", (0, 0, 0), (3000, 0, 100)), P("Z", (1, 1, 1), (1, 1, 1))], [], cfg())
     assert r["supports"] == []
@@ -412,6 +424,27 @@ def _geom_case():
                "actual_rotation_deg": p["rotation_deg"], "actual_cross_member_length_mm": p["cross_member_length_mm"]}
               for i, p in enumerate(plan)]
     return plan, placed
+
+
+def _asym_manual_case():
+    """左右加寬不對稱（插入點偏離中心線）；手動吊架放在第一支的預定插入點。"""
+    c = pcfg(widen_left_mm=200.0, widen_right_mm=0.0)
+    sp = S.layout([P("A", (0, 0, 0), (5000, 0, 0))], [], cfg())["supports"][0]
+    pl = S.placement(sp, c)
+    plan = [{"tray_key": "T1", "station_mm": sp["station_mm"], "point_mm": sp["point_mm"], "direction_deg": sp["direction_deg"],
+             "insertion_point_mm": pl["insertion_point_mm"], "rotation_deg": pl["rotation_deg"], "cross_member_length_mm": pl["cross_member_length_mm"]}]
+    manual = [{"id": "m1", "source": "other", "tray_key": None, "station_mm": None, "point_mm": list(pl["insertion_point_mm"]), "direction_deg": None}]
+    return plan, manual
+
+
+def test_manual_hanger_at_offset_insertion_point_is_pending():
+    plan, manual = _asym_manual_case()
+    assert abs(plan[0]["insertion_point_mm"][1] - plan[0]["point_mm"][1]) == pytest.approx(100.0)
+    assert S.classify(plan, manual, 5, 2)[0]["status"] == "pending"
+    on_axis = [dict(manual[0], point_mm=plan[0]["point_mm"])]                 # 原行為保留：在中心線點上也待確認
+    assert S.classify(plan, on_axis, 5, 2)[0]["status"] == "pending"
+    far = [dict(manual[0], point_mm=[plan[0]["point_mm"][0], 1000.0, 0.0])]
+    assert S.classify(plan, far, 5, 2)[0]["status"] == "new"
 
 
 def test_geometry_unchanged_rerun_exists():
@@ -815,6 +848,8 @@ def contract_cases() -> dict:
     add("l_near", [P("A", (0, 0, 0), (3000, 0, 0), ek="fitting"), P("B", (3300, 300, 0), (3300, 3000, 0), sk="fitting")], [],
         pcfg(start_offset_mm=600.0, end_offset_mm=600.0, near_fitting={"enabled": True, "max_distance_mm": 200.0},
              rod_length={"mode": "fixed", "value_mm": 650.0, "param": {"name": "R", "scope": "instance"}}))
+    add("near_straight_join", _straight_join_pieces(), [{"a": "A", "b": "B", "kind": "union"}],
+        pcfg(max_spacing_mm=1500.0, near_fitting={"enabled": True, "max_distance_mm": 200.0}))
     add("bad_geom", [P("V", (0, 0, 0), (0, 0, 3000)), P("Q", (0, 0, 0), (3000, 0, 100)), P("Z", (1, 1, 1), (1, 1, 1)),
                      P("W", (0, 0, 0), (1000, 0, 0), w=0.0)], [], pcfg())
     add("not_collinear", [P("A", (0, 0, 0), (3000, 0, 0)), P("B", (3000, 0, 0), (3000, 3000, 0))],
@@ -876,6 +911,8 @@ def contract_cases() -> dict:
         gcase("tracking_no_traykey", lambda e: e.update(tray_key=None)),
         gcase("tracking_blank_traykey", lambda e: e.update(tray_key="  ")),
     ]
+    aplan, amanual = _asym_manual_case()
+    cc.append({"name": "manual_offset", "planned": aplan, "existing": amanual})
     for c in cc:
         c["tol_mm"], c["tol_deg"] = 5.0, 2.0
         c["expect"] = S.classify(c["planned"], c["existing"], 5.0, 2.0)
